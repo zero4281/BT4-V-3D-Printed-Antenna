@@ -1,33 +1,34 @@
 """
-BT4-V 3D Printed Antenna — Fit Calibration Coupon Generator (v0.3.0)
+BT4-V 3D Printed Antenna — Fit Calibration Coupon Generator (v0.4.0)
 
 Generates a pre-print calibration and fit-test coupon, exported as
 'stl/BT4V_Fit_Coupon.stl'. Printed first to verify printer dimensional accuracy
-before production parts.
+across all v0.4.0 mechanical, wire, and hardware interfaces before production parts.
 
 Technical Specifications:
 - Requirements Baseline: Requirements.md §11, §16.3
-- Plan Baseline: Plan.md §2.1, §2.2, §3.1 (T1.1, T1.2), §3.2 (T2.1)
+- Plan Baseline: Plan.md §1.2, §2.2, §3.1, §4
 - Body Dimensions / Extents: 90.0 mm (X) x 50.0 mm (Y) x 10.0 mm (Z) (tol +/-0.1 mm)
 - Nominal Volume: 26,500 mm^3 (+/-2% -> acceptable range: 25,970 – 27,030 mm^3)
-- Solid Count: Exactly 1 valid solid (len(shape.Solids) == 1, shape.isValid() == True)
+- Solid & Shell Count: Exactly 1 valid solid and 1 shell
+  (len(shape.Solids) == 1, len(shape.Shells) == 1, shape.isValid() == True)
 
-Mechanical & RF Fit-Test Features:
-1. Friction Channels: 4 parallel test channels (2.8, 3.0, 3.2, 3.4 mm widths x 3.0 mm deep)
-   for calibrating 12 AWG solid copper wire friction fit across bare and insulated wire diameters.
-2. Snap Channels: 2 C-clip snap channels with 2.2 mm and 2.4 mm mouth openings over 3.3 mm
-   round cavities with entry chamfers for verifying wire snap retention in full-length bowtie
-   backing struts and phase crossover spacers.
-3. M4 Hardware Stack: 4.3 mm clearance hole with 7.2 mm across-flats hex nut capture pocket
-   (3.5 mm deep) to test M4 bolt through-clearance and anti-rotation hex nut seating.
-4. Spine Interlock Joint: Standard modular spine interlock features:
-   - Male tenon: 12.0 mm (W) x 8.0 mm (D) x 10.0 mm (L) protruding tongue with 2.6 mm cross-pin hole.
-   - Female mortise: 12.0 mm (W) x 8.0 mm (D) x 10.0 mm (L) socket with 2.6 mm cross-pin hole.
-5. Balun Lug Spacing: 25.0 mm pitch test studs (OD 4.0 mm) with concentric pilot holes located in a
-   recessed deck for testing direct spade lug alignment of the RCA VH101R matching transformer.
-6. Backing Strut Socket: 4.2 mm (X) x 6.2 mm (Y) x 4.2 mm deep test mortise socket on the
-   full-height top deck for verifying bt4v_bowtie_backing.py 4.0 x 6.0 x 4.0 mm root tenon fit
-   against production Bay Bracket wing sockets and daisy-chain tip mortises.
+Mechanical & RF Fit-Test Stations (v0.4.0):
+1. Friction Channels: 4 parallel test channels ([2.9, 3.0, 3.1, 3.2] mm widths x 3.0 mm
+   deep) for calibrating 3.0 mm OD 12 AWG THHN wire friction fit.
+2. Snap Channels: 3 C-clip snap channels with [2.35, 2.45, 2.55] mm throats over Ø3.15 mm
+   round cavities for verifying wire snap retention in bowtie backing struts and phase
+   crossover spacers.
+3. M4 Hardware Stack & Tangent Saddle: Ø4.3 mm M4 clearance through-hole with 7.2 mm AF x
+   3.5 mm hex nut capture pocket and a tangent 1.5 mm-deep bare-copper saddle 3.0 mm away.
+4. Spine Interlock Joint (M3): Standard 12.0 x 8.0 x 10.0 mm male tenon and female mortise
+   with Ø3.3 mm M3 cross-bolt holes and a rear 5.7 mm AF x 2.8 mm captured M3 nut pocket
+   surrounded by intact structural walls.
+5. Feed Terminal & Stepped Phase Grooves: Two 19.0 mm pitch M4 (Ø4.3 mm) terminal post
+   holes alongside 25.0 mm pitch phase grooves (3.2 x 3.0 mm stepping up to 1.5 mm bare-
+   copper clamping saddles) verifying RCA VH101R fork-lug and washer clamping geometry.
+6. Backing Strut Root Socket: 4.2 x 6.2 x 4.2 mm test mortise socket verifying
+   bt4v_bowtie_backing.py 4.0 x 6.0 x 4.0 mm root tenon fit.
 
 Run headless:
     /snap/bin/freecad.cmd python/bt4v_fit_coupon.py
@@ -45,7 +46,7 @@ import Mesh
 import Part
 
 # --------------------------------------------------------------------------
-# VERIFICATION BASELINES & TOLERANCES (Requirements.md §11.3, §16.3; Plan.md §3.1)
+# VERIFICATION BASELINES & TOLERANCES (Requirements.md §11.3, §16.3)
 # --------------------------------------------------------------------------
 EXPECT_EXTENTS = (90.0, 50.0, 10.0)  # mm: X, Y, Z extents
 EXPECT_VOLUME = 26500.0  # mm^3: nominal volume
@@ -64,129 +65,89 @@ BODY_X = 90.0  # Total length (X: -45.0 to +45.0)
 BODY_Y = 50.0  # Total width (Y: -25.0 to +25.0)
 BODY_Z = 10.0  # Total height (Z: 0.0 to 10.0)
 
-# Spine interlock male tenon at +X end (X: +35.0 to +45.0 mm)
+# Station 4a: Spine interlock male tenon at +X end (X: +35.0 to +45.0 mm)
 TENON_W = 12.0  # Tenon width in Y (Y: -6.0 to +6.0 mm)
 TENON_D = 8.0  # Tenon depth in Z (Z: 0.0 to 8.0 mm)
 TENON_L = 10.0  # Tenon protrusion length in X (X: +35.0 to +45.0 mm)
 TENON_SHOULDER_X = 35.0  # X position of tenon shoulder stop
-TENON_PIN_X = 40.0  # Center of tenon cross-pin hole (5.0 mm from shoulder)
+TENON_M3_X = 40.0  # Center of tenon M3 hole (5.0 mm from shoulder)
 
-# Spine interlock female mortise socket at X = -30.0 mm
-MORTISE_X = -30.0  # Center of mortise socket in X
-MORTISE_Y = 0.0  # Center of mortise socket in Y
-MORTISE_W = 12.0  # Mortise socket width in X (X: -36.0 to -24.0 mm)
-MORTISE_D = 8.0  # Mortise socket depth in Y (Y: -4.0 to +4.0 mm)
-MORTISE_H = 10.0  # Mortise socket depth in Z (through-hole Z: 0.0 to 10.0 mm)
-MORTISE_PIN_Z = 5.0  # Center of cross-pin hole in Z (5.0 mm from top/bottom)
+# Station 4b: Spine interlock female mortise socket & captured M3 nut pocket
+# Positioned at X = -35.0, Y = -16.0 so outer -Y wall (Y: -25.0..-20.0) is 5.0 mm
+# thick and +Y wall (Y: -12.0..-7.0) is 5.0 mm thick (exact 18.0 mm spine stack).
+MORTISE_X = -35.0  # Center of mortise socket in X (X: -41.0 to -29.0)
+MORTISE_Y = -16.0  # Center of mortise socket in Y (Y: -20.0 to -12.0)
+MORTISE_W = 12.0  # Mortise socket width in X
+MORTISE_D = 8.0  # Mortise socket depth in Y
+MORTISE_H = 10.0  # Mortise socket depth in Z (through-socket Z: 0.0 to 10.0)
+M3_HOLE_D = 3.3  # M3 cross-bolt clearance hole diameter
+MORTISE_M3_Z = 5.0  # Center of M3 cross-bolt hole in Z (5.0 mm above base)
+M3_HEX_AF = 5.7  # M3 captured hex nut pocket across flats (Z: 2.15..7.85 mm)
+M3_HEX_DEPTH = 2.8  # M3 captured hex nut pocket depth into -Y = -25.0 wall
 
-PIN_D = 2.6  # Cross-pin hole diameter (2.5 mm pin / M2.5 screw clearance)
+# Wire test channels in +Y half (Y: +2.0 to +23.0 mm, length 21.0 mm)
+WIRE_CH_Y0 = 2.0
+WIRE_CH_Y_LEN = 21.0
 
-# Wire test channels in +Y half (Y: 1.0 to 23.0 mm, length 22.0 mm)
-WIRE_CH_Y0 = 1.0  # Wire channel start Y
-WIRE_CH_Y_LEN = 22.0  # Wire channel length in Y
-
-# 1. Friction channels (4 stepped widths x 3.0 mm deep)
-FRICTION_WIDTHS = [2.8, 3.0, 3.2, 3.4]
-FRICTION_XS = [-10.0, -4.0, 2.0, 8.0]
+# Station 1: Friction channels (4 stepped widths x 3.0 mm deep for 3.0 mm OD THHN)
+FRICTION_WIDTHS = [2.9, 3.0, 3.1, 3.2]
+FRICTION_XS = [-12.5, -6.5, -0.5, 5.5]
 FRICTION_DEPTH = 3.0  # Recessed from top face (Z = 10.0 down to Z = 7.0 mm)
 
-# 2. Snap channels (2 snap channels with stepped mouth widths over 3.3 mm round cavity)
-SNAP_MOUTHS = [2.2, 2.4]  # Mouth slot widths in X
-SNAP_XS = [15.0, 22.0]  # Snap channel center X positions
-SNAP_CAV_D = 3.3  # Cylindrical cavity diameter (radius 1.65 mm)
-SNAP_CAV_Z = 5.5  # Cavity center Z (cavity Z: 3.85 to 7.15 mm)
-SNAP_LEADIN_Z0 = 9.0  # Mouth flare entry lower Z
+# Station 2: Snap channels (3 stepped throats over Ø3.15 mm round cavity)
+SNAP_MOUTHS = [2.35, 2.45, 2.55]
+SNAP_XS = [13.5, 21.0, 28.5]
+SNAP_CAV_D = 3.15  # Cylindrical cavity diameter matching bt4v_bowtie_backing.py
+SNAP_CAV_Z = 6.1  # Cavity center Z (cavity Z: 4.525 to 7.675 mm)
+SNAP_LEADIN_Z0 = 9.2  # Entry chamfer lower Z
 
-# 3. M4 hardware stack at X = -20.0 mm, Y = -13.0 mm
-M4_STACK_X = -20.0  # M4 hardware stack center X
+# Station 3: Single M4 hardware stack + tangent 1.5 mm bare-copper saddle 3.0 mm away
+M4_STACK_X = -18.5  # M4 clearance hole & underside hex nut center X
 M4_STACK_Y = -13.0  # M4 hardware stack center Y
 M4_HOLE_D = 4.3  # M4 bolt clearance through-hole diameter
-HEX_AF = 7.2  # M4 hex nut pocket across flats (0.2 mm clearance)
-HEX_DEPTH = 3.5  # Hex nut capture pocket depth (Z: 6.5 to 10.0 mm)
+HEX_AF = 7.2  # M4 hex nut pocket across flats
+HEX_DEPTH = 3.5  # M4 hex nut capture pocket depth from underside (Z: 0.0 to 3.5 mm)
+TANGENT_OFFSET = 3.0  # Exact 3.0 mm center-to-center offset from M4 bolt to wire saddle
+WIRE_CH_W = 3.2  # Phase wire channel / saddle width
+SADDLE_D = 1.5  # Bare-copper clamping saddle depth from top face (Z: 8.5 to 10.0 mm)
 
-# 4. Balun studs test station (25.0 mm pitch matching RCA VH101R spade lugs)
-BALUN_PITCH = 25.0  # Center-to-center stud pitch along X
-BALUN_STUD1_X = 2.5  # Stud 1 center X
-BALUN_STUD2_X = 27.5  # Stud 2 center X (2.5 + 25.0 = 27.5 mm)
-BALUN_STUDS_Y = -13.0  # Studs center Y
-BALUN_STUD_OD = 4.0  # Stud outer diameter (matches M4 terminal screw shank)
-BALUN_STUD_HOLE_D = 2.5  # Concentric pilot / test hole diameter through stud
-BALUN_DECK_DEPTH = 5.0  # Recessed deck depth (Z: 5.0 to 10.0 mm, stud height 5.0 mm)
-BALUN_DECK_X0 = -3.0  # Recessed deck lower X
-BALUN_DECK_X_LEN = 36.0  # Recessed deck length in X (X: -3.0 to +33.0 mm)
-BALUN_DECK_Y0 = -21.0  # Recessed deck lower Y
-BALUN_DECK_Y_LEN = 16.0  # Recessed deck width in Y (Y: -21.0 to -5.0 mm)
+# Station 5: Dual 19.0 mm pitch M4 posts alongside 25.0 mm pitch stepped phase grooves
+FEED_CX = 15.0  # Station 5 center X
+FEED_CY = -13.0  # Station 5 center Y
+BOLT_PITCH = 19.0  # M4 post spacing (X = +5.5 and +24.5 mm)
+WIRE_PITCH = 25.0  # Phase groove spacing (X = +2.5 and +27.5 mm)
+FEED_GROOVE_Y0 = -23.0  # Phase groove start Y
+FEED_GROOVE_YLEN = 20.0  # Phase groove total span (Y: -23.0 to -3.0 mm)
+FEED_SADDLE_HALF_Y = 5.0  # Central 10.0 mm stepped 1.5 mm saddle window (Y: -18.0 to -8.0 mm)
 
-# 5. Backing strut root mortise test socket (matches 4.2 x 6.2 x 4.2 mm production mortise)
-BACKING_SOCKET_X = -10.0  # Test socket center X (on full-height Z = 10.0 mm top deck)
-BACKING_SOCKET_Y = -13.0  # Test socket center Y (between M4 stack and balun deck)
-BACKING_SOCKET_W = 4.2  # Socket width in X (matches bt4v_bay_bracket.py SUPP_SLOT_W)
-BACKING_SOCKET_D = 6.2  # Socket length in Y (matches bt4v_bay_bracket.py SUPP_SLOT_Y)
-BACKING_SOCKET_H = 4.2  # Socket depth in Z (Z: 5.8 to 10.0 mm, matches SUPP_SLOT_H)
+# Station 6: Backing strut root mortise test socket (4.2 x 6.2 x 4.2 mm)
+BACKING_SOCKET_X = -22.0
+BACKING_SOCKET_Y = 13.0
+BACKING_SOCKET_W = 4.2
+BACKING_SOCKET_D = 6.2
+BACKING_SOCKET_H = 4.2
 
-# 6. Top face recessed panels
-TOP_LABEL_X0 = -42.0  # Identification panel lower X
-TOP_LABEL_X_LEN = 26.0  # Identification panel length in X (X: -42.0 to -16.0 mm)
-TOP_LABEL_Y0 = 6.0  # Identification panel lower Y
-TOP_LABEL_Y_LEN = 16.0  # Identification panel width in Y (Y: 6.0 to 22.0 mm)
-TOP_LABEL_DEPTH = 2.0  # Recess depth from top face (Z: 8.0 to 10.0 mm)
+# Top northwest identification recess panel
+TOP_ID_X0 = -42.0
+TOP_ID_XLEN = 15.0  # X: -42.0 to -27.0 mm
+TOP_ID_Y0 = 5.0
+TOP_ID_YLEN = 17.0  # Y: +5.0 to +22.0 mm
+TOP_ID_DEPTH = 1.5  # Z: 8.5 to 10.0 mm
 
-TOP_SW_X0 = -42.0  # Southwest top recess lower X
-TOP_SW_X_LEN = 16.0  # Southwest top recess length in X (X: -42.0 to -26.0 mm)
-TOP_SW_Y0 = -22.0  # Southwest top recess lower Y
-TOP_SW_Y_LEN = 16.0  # Southwest top recess width in Y (Y: -22.0 to -6.0 mm)
-TOP_SW_DEPTH = 2.0  # Recess depth from top face (Z: 8.0 to 10.0 mm)
-
-# 7. Underside weight-relief & calibration bays (from Z = 0.0 upwards)
-BAY_NW_X0 = -42.0  # Northwest bay X: -42.0 to -16.0 mm
-BAY_NW_X_LEN = 26.0
-BAY_NW_Y0 = 6.0  # Northwest bay Y: 6.0 to 22.0 mm
-BAY_NW_Y_LEN = 16.0
-BAY_NW_DEPTH = 4.5  # Bay depth in Z (leaves 3.5 mm solid floor to top recess)
-
-BAY_SW_X0 = -42.0  # Southwest bay X: -42.0 to -26.0 mm
-BAY_SW_X_LEN = 16.0
-BAY_SW_Y0 = -22.0  # Southwest bay Y: -22.0 to -6.0 mm
-BAY_SW_Y_LEN = 16.0
-BAY_SW_DEPTH = 4.5  # Bay depth in Z (leaves 3.5 mm solid floor to top recess)
-
-BAY_NC_X0 = -12.0  # North-central bay X: -12.0 to +11.0 mm (under friction channels)
-BAY_NC_X_LEN = 23.0
-BAY_NC_Y0 = 3.0  # North-central bay Y: 3.0 to 22.0 mm
-BAY_NC_Y_LEN = 19.0
-BAY_NC_DEPTH = 4.0  # Bay depth in Z (leaves 3.0 mm solid floor to friction channel bottoms)
-
-BAY_BALUN_X0 = 0.0  # Under-balun bay X: 0.0 to 30.0 mm
-BAY_BALUN_X_LEN = 30.0
-BAY_BALUN_Y0 = -21.0  # Under-balun bay Y: -21.0 to -5.0 mm
-BAY_BALUN_Y_LEN = 16.0
-BAY_BALUN_DEPTH = 2.5  # Bay depth in Z (leaves 2.5 mm solid floor to balun deck)
-
-BAY_NE_X0 = 25.0  # Northeast bay X: 25.0 to 33.0 mm
-BAY_NE_X_LEN = 8.0
-BAY_NE_Y0 = 3.0  # Northeast bay Y: 3.0 to 22.0 mm
-BAY_NE_Y_LEN = 19.0
-BAY_NE_DEPTH = 4.5  # Bay depth in Z
-
-BAY_CENTRAL_X0 = -23.0  # Central bay X: -23.0 to -3.0 mm
-BAY_CENTRAL_X_LEN = 20.0
-BAY_CENTRAL_Y0 = -3.0  # Central bay Y: -3.0 to 3.0 mm
-BAY_CENTRAL_Y_LEN = 6.0
-BAY_CENTRAL_DEPTH = 4.0  # Bay depth in Z
-
-# Calibrated underside tuning pocket length to hit exact 26,500.0 mm^3 volume target
-CAL_POCKET_LEN = 1.46  # mm: Calibrated length of underside tuning pocket
+# Calibrated underside relief depth for solid-deck bays to hit 26,500.0 mm^3 target
+CAL_SOLID_BAY_DEPTH = 6.987
 
 
 # --------------------------------------------------------------------------
 # GEOMETRY HELPERS
 # --------------------------------------------------------------------------
-def hex_prism(across_flats, height):
+def hex_prism(across_flats, height, flat_z=False):
     """Generate a regular hexagonal prism aligned along Z."""
     r = across_flats / math.sqrt(3.0)
+    offset_deg = 0.0 if flat_z else 30.0
     pts = []
     for i in range(6):
-        angle = math.radians(60.0 * i + 30.0)
+        angle = math.radians(60.0 * i + offset_deg)
         pts.append(App.Vector(r * math.cos(angle), r * math.sin(angle), 0.0))
     pts.append(pts[0])
     face = Part.Face(Part.makePolygon(pts))
@@ -208,7 +169,7 @@ def make_chamfer(cx, y0, y_len, z0, z1, w0, w1):
 # MODEL BUILDER
 # --------------------------------------------------------------------------
 def build_fit_coupon():
-    """Build the Fit Calibration Coupon solid model conforming to BT4-V specifications."""
+    """Build the Fit Calibration Coupon solid model conforming to BT4-V v0.4.0 specifications."""
     # 1. Base solid block (90.0 x 50.0 x 10.0 mm, centered on X and Y, Z: 0.0 to 10.0)
     base = Part.makeBox(
         BODY_X,
@@ -219,242 +180,223 @@ def build_fit_coupon():
 
     cutters = []
 
-    # 2. Male tenon joint at +X end (protruding tongue at X: +35.0 to +45.0 mm)
-    # Tenon cross-section: 12.0 mm (in Y: -6.0 to +6.0 mm) x 8.0 mm (in Z: 0.0 to 8.0 mm)
-    # Remove material above tenon (Z > 8.0 mm from X = 35.0 to 46.0 mm across all Y)
-    cut_top = Part.makeBox(
-        TENON_L + 2.0,
-        BODY_Y + 4.0,
-        BODY_Z - TENON_D + 2.0,
-        App.Vector(TENON_SHOULDER_X, -BODY_Y / 2.0 - 2.0, TENON_D),
-    )
-    cutters.append(cut_top)
-
-    # Remove material in +Y side of tenon (Y: +6.0 to +26.0 mm, Z: -1.0 to 9.0 mm)
-    cut_side_p = Part.makeBox(
-        TENON_L + 2.0,
-        (BODY_Y - TENON_W) / 2.0 + 2.0,
-        BODY_Z + 2.0,
-        App.Vector(TENON_SHOULDER_X, TENON_W / 2.0, -1.0),
-    )
-    cutters.append(cut_side_p)
-
-    # Remove material in -Y side of tenon (Y: -26.0 to -6.0 mm, Z: -1.0 to 9.0 mm)
-    cut_side_n = Part.makeBox(
-        TENON_L + 2.0,
-        (BODY_Y - TENON_W) / 2.0 + 2.0,
-        BODY_Z + 2.0,
-        App.Vector(TENON_SHOULDER_X, -BODY_Y / 2.0 - 2.0, -1.0),
-    )
-    cutters.append(cut_side_n)
-
-    # Standard 2.6 mm cross-pin hole through male tenon (at X = 40.0 mm, Y = 0.0 mm through Z)
-    tenon_pin = Part.makeCylinder(
-        PIN_D / 2.0,
-        BODY_Z + 4.0,
-        App.Vector(TENON_PIN_X, 0.0, -2.0),
-        App.Vector(0.0, 0.0, 1.0),
-    )
-    cutters.append(tenon_pin)
-
-    # 3. Female mortise socket (12.0 mm x 8.0 mm x 10.0 mm socket at X = -30.0 mm, Y = 0.0 mm)
-    mortise = Part.makeBox(
-        MORTISE_W,
-        MORTISE_D,
-        MORTISE_H + 2.0,
-        App.Vector(MORTISE_X - MORTISE_W / 2.0, MORTISE_Y - MORTISE_D / 2.0, -1.0),
-    )
-    cutters.append(mortise)
-
-    # Standard 2.6 mm cross-pin locking hole through mortise socket (at X = -30.0 mm, Z = 5.0 mm through Y)
-    mortise_pin = Part.makeCylinder(
-        PIN_D / 2.0,
-        BODY_Y + 4.0,
-        App.Vector(MORTISE_X, -BODY_Y / 2.0 - 2.0, MORTISE_PIN_Z),
-        App.Vector(0.0, 1.0, 0.0),
-    )
-    cutters.append(mortise_pin)
-
-    # 4. Friction channels (4 parallel channels: 2.8, 3.0, 3.2, 3.4 mm widths x 3.0 mm deep)
-    for width, x_pos in zip(FRICTION_WIDTHS, FRICTION_XS):
-        f_box = Part.makeBox(
-            width,
-            WIRE_CH_Y_LEN,
-            FRICTION_DEPTH + 0.1,
-            App.Vector(x_pos - width / 2.0, WIRE_CH_Y0, BODY_Z - FRICTION_DEPTH),
+    # 2. Station 4a: Male tenon joint at +X end (12.0 x 8.0 x 10.0 mm, X: +35.0..+45.0)
+    cutters.append(
+        Part.makeBox(
+            TENON_L + 2.0,
+            BODY_Y + 4.0,
+            BODY_Z - TENON_D + 2.0,
+            App.Vector(TENON_SHOULDER_X, -BODY_Y / 2.0 - 2.0, TENON_D),
         )
-        cutters.append(f_box)
+    )
+    cutters.append(
+        Part.makeBox(
+            TENON_L + 2.0,
+            (BODY_Y - TENON_W) / 2.0 + 2.0,
+            BODY_Z + 2.0,
+            App.Vector(TENON_SHOULDER_X, TENON_W / 2.0, -1.0),
+        )
+    )
+    cutters.append(
+        Part.makeBox(
+            TENON_L + 2.0,
+            (BODY_Y - TENON_W) / 2.0 + 2.0,
+            BODY_Z + 2.0,
+            App.Vector(TENON_SHOULDER_X, -BODY_Y / 2.0 - 2.0, -1.0),
+        )
+    )
+    cutters.append(
+        Part.makeCylinder(
+            M3_HOLE_D / 2.0,
+            BODY_Z + 4.0,
+            App.Vector(TENON_M3_X, 0.0, -2.0),
+            App.Vector(0.0, 0.0, 1.0),
+        )
+    )
 
-    # 5. Snap channels (2 snap channels with 2.2 and 2.4 mm mouth openings over 3.3 mm cavity)
-    for mouth_w, x_pos in zip(SNAP_MOUTHS, SNAP_XS):
-        # Round cylindrical cavity (diameter 3.3 mm)
-        cav = Part.makeCylinder(
-            SNAP_CAV_D / 2.0,
-            WIRE_CH_Y_LEN + 0.2,
-            App.Vector(x_pos, WIRE_CH_Y0 - 0.1, SNAP_CAV_Z),
+    # 3. Station 4b: Female mortise socket (12.0 x 8.0 x 10.0 mm) + Ø3.3 mm M3 hole +
+    #    captured 5.7 mm AF x 2.8 mm M3 nut pocket in intact 5.0 mm -Y wall + bolt access pocket
+    cutters.append(
+        Part.makeBox(
+            MORTISE_W,
+            MORTISE_D,
+            MORTISE_H + 2.0,
+            App.Vector(MORTISE_X - MORTISE_W / 2.0, MORTISE_Y - MORTISE_D / 2.0, -1.0),
+        )
+    )
+    # Bolt-head access recess on +Y side of 5.0 mm inner mortise wall (Y: -7.0 to +1.0, Z: 2.0..10.0)
+    cutters.append(
+        Part.makeBox(10.0, 8.0, 8.5, App.Vector(MORTISE_X - 5.0, -7.0, 2.0))
+    )
+    # Ø3.3 mm M3 cross-bolt hole through the 18.0 mm mortise stack (Y: -25.0 to -7.0)
+    cutters.append(
+        Part.makeCylinder(
+            M3_HOLE_D / 2.0,
+            22.0,
+            App.Vector(MORTISE_X, -BODY_Y / 2.0 - 2.0, MORTISE_M3_Z),
             App.Vector(0.0, 1.0, 0.0),
         )
-        cutters.append(cav)
-        # Snap mouth opening slot connecting cavity to top surface
-        mouth = Part.makeBox(
-            mouth_w,
-            WIRE_CH_Y_LEN + 0.2,
-            BODY_Z - SNAP_CAV_Z + 0.1,
-            App.Vector(x_pos - mouth_w / 2.0, WIRE_CH_Y0 - 0.1, SNAP_CAV_Z),
-        )
-        cutters.append(mouth)
-        # Entry chamfer flare at mouth entry
-        chf = make_chamfer(
-            x_pos,
-            WIRE_CH_Y0 - 0.1,
-            WIRE_CH_Y_LEN + 0.2,
-            SNAP_LEADIN_Z0,
-            BODY_Z + 0.1,
-            mouth_w,
-            mouth_w + 1.2,
-        )
-        cutters.append(chf)
-
-    # 6. M4 hardware stack at X = -20.0 mm, Y = -13.0 mm
-    # 4.3 mm diameter clearance hole through Z
-    m4_hole = Part.makeCylinder(
-        M4_HOLE_D / 2.0,
-        BODY_Z + 4.0,
-        App.Vector(M4_STACK_X, M4_STACK_Y, -2.0),
-        App.Vector(0.0, 0.0, 1.0),
     )
-    cutters.append(m4_hole)
-    # Captured hex nut pocket (7.2 mm across flats x 3.5 mm deep into top face)
-    m4_hex = hex_prism(HEX_AF, HEX_DEPTH + 0.1)
-    m4_hex.translate(App.Vector(M4_STACK_X, M4_STACK_Y, BODY_Z - HEX_DEPTH))
+    # Captured 5.7 mm AF x 2.8 mm M3 hex nut pocket in -Y = -25.0 wall (flat top/bottom Z: 2.15..7.85)
+    m3_nut = hex_prism(M3_HEX_AF, M3_HEX_DEPTH + 0.5, flat_z=True)
+    m3_nut.rotate(App.Vector(0.0, 0.0, 0.0), App.Vector(1.0, 0.0, 0.0), 90.0)
+    m3_nut.translate(App.Vector(MORTISE_X, -BODY_Y / 2.0 + M3_HEX_DEPTH, MORTISE_M3_Z))
+    cutters.append(m3_nut)
+
+    # 4. Station 1: Friction channels ([2.9, 3.0, 3.1, 3.2] mm x 3.0 mm deep)
+    for width, x_pos in zip(FRICTION_WIDTHS, FRICTION_XS):
+        cutters.append(
+            Part.makeBox(
+                width,
+                WIRE_CH_Y_LEN,
+                FRICTION_DEPTH + 0.5,
+                App.Vector(x_pos - width / 2.0, WIRE_CH_Y0, BODY_Z - FRICTION_DEPTH),
+            )
+        )
+
+    # 5. Station 2: Snap channels ([2.35, 2.45, 2.55] mm throats over Ø3.15 mm cavity)
+    for mouth_w, x_pos in zip(SNAP_MOUTHS, SNAP_XS):
+        cutters.append(
+            Part.makeCylinder(
+                SNAP_CAV_D / 2.0,
+                WIRE_CH_Y_LEN,
+                App.Vector(x_pos, WIRE_CH_Y0, SNAP_CAV_Z),
+                App.Vector(0.0, 1.0, 0.0),
+            )
+        )
+        cutters.append(
+            Part.makeBox(
+                mouth_w,
+                WIRE_CH_Y_LEN,
+                BODY_Z - SNAP_CAV_Z + 0.5,
+                App.Vector(x_pos - mouth_w / 2.0, WIRE_CH_Y0, SNAP_CAV_Z),
+            )
+        )
+        cutters.append(
+            make_chamfer(
+                x_pos,
+                WIRE_CH_Y0,
+                WIRE_CH_Y_LEN,
+                SNAP_LEADIN_Z0,
+                BODY_Z + 0.2,
+                mouth_w,
+                mouth_w + 0.8,
+            )
+        )
+
+    # 6. Station 3: Single M4 hardware stack + tangent 1.5 mm bare-copper saddle 3.0 mm away
+    cutters.append(
+        Part.makeCylinder(
+            M4_HOLE_D / 2.0,
+            BODY_Z + 4.0,
+            App.Vector(M4_STACK_X, M4_STACK_Y, -2.0),
+            App.Vector(0.0, 0.0, 1.0),
+        )
+    )
+    m4_hex = hex_prism(HEX_AF, HEX_DEPTH + 0.5)
+    m4_hex.translate(App.Vector(M4_STACK_X, M4_STACK_Y, -0.5))
     cutters.append(m4_hex)
 
-    # 7. Balun studs test station (25.0 mm pitch at X = +2.5 and +27.5 mm, Y = -13.0 mm)
-    # Recessed deck from Z = 5.0 to 10.1 mm, preserving two 4.0 mm OD test studs rising from deck
-    balun_pocket = Part.makeBox(
-        BALUN_DECK_X_LEN,
-        BALUN_DECK_Y_LEN,
-        BALUN_DECK_DEPTH + 0.1,
-        App.Vector(BALUN_DECK_X0, BALUN_DECK_Y0, BODY_Z - BALUN_DECK_DEPTH),
+    # Tangent 1.5 mm bare-copper saddle 3.0 mm away on top face (Z: 8.5..10.0)
+    saddle_x = M4_STACK_X + TANGENT_OFFSET
+    cutters.append(
+        Part.makeBox(
+            WIRE_CH_W,
+            18.0,
+            SADDLE_D + 0.5,
+            App.Vector(saddle_x - WIRE_CH_W / 2.0, M4_STACK_Y - 9.0, BODY_Z - SADDLE_D),
+        )
     )
-    stud1 = Part.makeCylinder(
-        BALUN_STUD_OD / 2.0,
-        BALUN_DECK_DEPTH + 0.2,
-        App.Vector(BALUN_STUD1_X, BALUN_STUDS_Y, BODY_Z - BALUN_DECK_DEPTH - 0.05),
-        App.Vector(0.0, 0.0, 1.0),
-    )
-    stud2 = Part.makeCylinder(
-        BALUN_STUD_OD / 2.0,
-        BALUN_DECK_DEPTH + 0.2,
-        App.Vector(BALUN_STUD2_X, BALUN_STUDS_Y, BODY_Z - BALUN_DECK_DEPTH - 0.05),
-        App.Vector(0.0, 0.0, 1.0),
-    )
-    balun_cutter = balun_pocket.cut(stud1).cut(stud2)
-    cutters.append(balun_cutter)
 
-    # Concentric test holes through balun studs
-    stud1_hole = Part.makeCylinder(
-        BALUN_STUD_HOLE_D / 2.0,
-        BODY_Z + 4.0,
-        App.Vector(BALUN_STUD1_X, BALUN_STUDS_Y, -2.0),
-        App.Vector(0.0, 0.0, 1.0),
-    )
-    stud2_hole = Part.makeCylinder(
-        BALUN_STUD_HOLE_D / 2.0,
-        BODY_Z + 4.0,
-        App.Vector(BALUN_STUD2_X, BALUN_STUDS_Y, -2.0),
-        App.Vector(0.0, 0.0, 1.0),
-    )
-    cutters.append(stud1_hole)
-    cutters.append(stud2_hole)
+    # 7. Station 5: Two 19.0 mm pitch M4 posts alongside 25.0 mm pitch stepped phase grooves
+    sy0 = FEED_CY - FEED_SADDLE_HALF_Y
+    sy1 = FEED_CY + FEED_SADDLE_HALF_Y
+    gy1 = FEED_GROOVE_Y0 + FEED_GROOVE_YLEN
+    for sign in (-1.0, 1.0):
+        bx = FEED_CX + sign * (BOLT_PITCH / 2.0)
+        wx = FEED_CX + sign * (WIRE_PITCH / 2.0)
+        # Ø4.3 mm M4 terminal post hole + underside 7.2 mm AF x 3.5 mm hex nut pocket
+        cutters.append(
+            Part.makeCylinder(
+                M4_HOLE_D / 2.0,
+                BODY_Z + 4.0,
+                App.Vector(bx, FEED_CY, -2.0),
+                App.Vector(0.0, 0.0, 1.0),
+            )
+        )
+        post_hex = hex_prism(HEX_AF, HEX_DEPTH + 0.5)
+        post_hex.translate(App.Vector(bx, FEED_CY, -0.5))
+        cutters.append(post_hex)
 
-    # 7.5 Backing strut root mortise test socket (4.2 x 6.2 mm x 4.2 mm deep, Z: 5.8 to 10.0 mm)
-    backing_test_pocket = Part.makeBox(
-        BACKING_SOCKET_W,
-        BACKING_SOCKET_D,
-        BACKING_SOCKET_H + 0.1,
-        App.Vector(
-            BACKING_SOCKET_X - BACKING_SOCKET_W / 2.0,
-            BACKING_SOCKET_Y - BACKING_SOCKET_D / 2.0,
-            BODY_Z - BACKING_SOCKET_H,
-        ),
-    )
-    cutters.append(backing_test_pocket)
+        # Phase groove (3.2 x 3.0 mm stepping up to 1.5 mm bare-copper saddle across sy0..sy1)
+        cutters.append(
+            Part.makeBox(
+                WIRE_CH_W,
+                FEED_GROOVE_YLEN,
+                SADDLE_D + 0.5,
+                App.Vector(wx - WIRE_CH_W / 2.0, FEED_GROOVE_Y0, BODY_Z - SADDLE_D),
+            )
+        )
+        cutters.append(
+            Part.makeBox(
+                WIRE_CH_W,
+                sy0 - FEED_GROOVE_Y0,
+                FRICTION_DEPTH + 0.5,
+                App.Vector(wx - WIRE_CH_W / 2.0, FEED_GROOVE_Y0, BODY_Z - FRICTION_DEPTH),
+            )
+        )
+        cutters.append(
+            Part.makeBox(
+                WIRE_CH_W,
+                gy1 - sy1,
+                FRICTION_DEPTH + 0.5,
+                App.Vector(wx - WIRE_CH_W / 2.0, sy1, BODY_Z - FRICTION_DEPTH),
+            )
+        )
 
-    # 8. Top face identification and weight-relief recess panels
-    top_label_recess = Part.makeBox(
-        TOP_LABEL_X_LEN,
-        TOP_LABEL_Y_LEN,
-        TOP_LABEL_DEPTH + 0.1,
-        App.Vector(TOP_LABEL_X0, TOP_LABEL_Y0, BODY_Z - TOP_LABEL_DEPTH),
+    # 8. Station 6: Backing strut root mortise test socket (4.2 x 6.2 x 4.2 mm) + NW ID recess
+    cutters.append(
+        Part.makeBox(
+            BACKING_SOCKET_W,
+            BACKING_SOCKET_D,
+            BACKING_SOCKET_H + 0.5,
+            App.Vector(
+                BACKING_SOCKET_X - BACKING_SOCKET_W / 2.0,
+                BACKING_SOCKET_Y - BACKING_SOCKET_D / 2.0,
+                BODY_Z - BACKING_SOCKET_H,
+            ),
+        )
     )
-    cutters.append(top_label_recess)
+    cutters.append(
+        Part.makeBox(
+            TOP_ID_XLEN,
+            TOP_ID_YLEN,
+            TOP_ID_DEPTH + 0.5,
+            App.Vector(TOP_ID_X0, TOP_ID_Y0, BODY_Z - TOP_ID_DEPTH),
+        )
+    )
 
-    top_sw_recess = Part.makeBox(
-        TOP_SW_X_LEN,
-        TOP_SW_Y_LEN,
-        TOP_SW_DEPTH + 0.1,
-        App.Vector(TOP_SW_X0, TOP_SW_Y0, BODY_Z - TOP_SW_DEPTH),
+    # 9. Underside weight-relief & calibration bays (from Z = -0.5 upwards)
+    # 9a. Under NW ID panel (Z_top = 8.5 -> 2.5 mm solid floor)
+    cutters.append(Part.makeBox(15.0, 18.0, 6.5, App.Vector(-42.0, 4.0, -0.5)))
+    # 9b. Under Station 6 socket zone (Z_socket_floor = 5.8 -> 2.3 mm solid floor)
+    cutters.append(Part.makeBox(10.0, 19.0, 4.0, App.Vector(-26.0, 3.0, -0.5)))
+    # 9c. Under Station 1 friction channels (Z_floor = 7.0 -> 2.0 mm solid floor)
+    cutters.append(Part.makeBox(23.0, 19.0, 5.5, App.Vector(-15.0, 3.0, -0.5)))
+    # 9d. Under Station 2 snap channels (Z_cav_min = 4.525 -> 2.025 mm solid floor)
+    cutters.append(Part.makeBox(22.0, 19.0, 3.0, App.Vector(10.0, 3.0, -0.5)))
+    # 9e. Solid-deck bay between Station 3 & Station 5 (X: -12.5..0.0, Y: -22.0..+1.0)
+    cutters.append(
+        Part.makeBox(12.5, 23.0, CAL_SOLID_BAY_DEPTH + 0.5, App.Vector(-12.5, -22.0, -0.5))
     )
-    cutters.append(top_sw_recess)
-
-    # 9. Underside weight-relief & calibration bays (from Z = -0.1 upwards)
-    bay_nw = Part.makeBox(
-        BAY_NW_X_LEN,
-        BAY_NW_Y_LEN,
-        BAY_NW_DEPTH + 0.1,
-        App.Vector(BAY_NW_X0, BAY_NW_Y0, -0.1),
+    # 9f. Solid-deck bay between Station 5 M4 posts (X: +10.5..+19.5, Y: -22.0..-2.0)
+    cutters.append(
+        Part.makeBox(9.0, 20.0, CAL_SOLID_BAY_DEPTH + 0.5, App.Vector(10.5, -22.0, -0.5))
     )
-    cutters.append(bay_nw)
-
-    bay_sw = Part.makeBox(
-        BAY_SW_X_LEN,
-        BAY_SW_Y_LEN,
-        BAY_SW_DEPTH + 0.1,
-        App.Vector(BAY_SW_X0, BAY_SW_Y0, -0.1),
+    # 9g. Southeast bay outboard of Station 5 right groove (X: +29.8..+33.5, Y: -22.0..+1.0)
+    cutters.append(
+        Part.makeBox(3.7, 23.0, CAL_SOLID_BAY_DEPTH + 0.5, App.Vector(29.8, -22.0, -0.5))
     )
-    cutters.append(bay_sw)
-
-    bay_nc = Part.makeBox(
-        BAY_NC_X_LEN,
-        BAY_NC_Y_LEN,
-        BAY_NC_DEPTH + 0.1,
-        App.Vector(BAY_NC_X0, BAY_NC_Y0, -0.1),
-    )
-    cutters.append(bay_nc)
-
-    bay_balun = Part.makeBox(
-        BAY_BALUN_X_LEN,
-        BAY_BALUN_Y_LEN,
-        BAY_BALUN_DEPTH + 0.1,
-        App.Vector(BAY_BALUN_X0, BAY_BALUN_Y0, -0.1),
-    )
-    cutters.append(bay_balun)
-
-    bay_ne = Part.makeBox(
-        BAY_NE_X_LEN,
-        BAY_NE_Y_LEN,
-        BAY_NE_DEPTH + 0.1,
-        App.Vector(BAY_NE_X0, BAY_NE_Y0, -0.1),
-    )
-    cutters.append(bay_ne)
-
-    bay_central = Part.makeBox(
-        BAY_CENTRAL_X_LEN,
-        BAY_CENTRAL_Y_LEN,
-        BAY_CENTRAL_DEPTH + 0.1,
-        App.Vector(BAY_CENTRAL_X0, BAY_CENTRAL_Y0, -0.1),
-    )
-    cutters.append(bay_central)
-
-    # Calibrated tuning pocket in Southeast underside region
-    cal_pocket = Part.makeBox(
-        CAL_POCKET_LEN,
-        14.0,
-        4.1,
-        App.Vector(33.0 - CAL_POCKET_LEN, -20.0, -0.1),
-    )
-    cutters.append(cal_pocket)
 
     # Apply all cuts to form the final single solid shape
     solid = base
@@ -468,9 +410,9 @@ def build_fit_coupon():
 # STRUCTURAL VERIFICATION CONTRACT (Plan.md §3.1, §4; Requirements.md §16.3)
 # --------------------------------------------------------------------------
 def verify_shape(shape, label, expected_extents, expected_volume, out_path):
-    """Enforce one valid solid, bbox extents within BBOX_TOL, volume within
-    VOL_TOL, and a single non-empty STL export via Mesh.export. Exits non-zero
-    on any check failure; never reports failure as success."""
+    """Enforce one valid solid and single shell, bbox extents within BBOX_TOL,
+    volume within VOL_TOL, and a single non-empty STL export via Mesh.export.
+    Exits non-zero on any check failure; never reports failure as success."""
     failures = []
     shells = len(shape.Shells)
     solids = len(shape.Solids)
@@ -484,6 +426,8 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 
     if solids != 1:
         failures.append("solids == 1 (got %d)" % solids)
+    if shells != 1:
+        failures.append("shells == 1 (got %d)" % shells)
     if not valid:
         failures.append("isValid() == True")
     if not bbox_ok:
@@ -555,6 +499,7 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
         flush=True,
     )
     print("  [%s] solids == 1" % ("PASS" if solids == 1 else "FAIL"), flush=True)
+    print("  [%s] shells == 1" % ("PASS" if shells == 1 else "FAIL"), flush=True)
     print("  [%s] isValid() == True" % ("PASS" if valid else "FAIL"), flush=True)
     print(
         "  [%s] bbox extents within +/-%.2f mm"
@@ -601,12 +546,16 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 def parse_args():
     """Parse command line arguments and environment variables."""
     out_path = os.environ.get("OUT_PATH", DEFAULT_OUT)
-    if any(arg in ("-h", "--help") for arg in sys.argv):
+    norm_argv = [
+        arg[len("--pass=") :] if arg.startswith("--pass=") else arg
+        for arg in sys.argv
+    ]
+    if any(arg in ("-h", "--help") for arg in norm_argv):
         print(__doc__, flush=True)
         sys.exit(0)
-    for i, arg in enumerate(sys.argv):
+    for i, arg in enumerate(norm_argv):
         if arg.endswith("bt4v_fit_coupon.py"):
-            extra = [a for a in sys.argv[i + 1 :] if a not in ("--", "--pass")]
+            extra = [a for a in norm_argv[i + 1 :] if a not in ("--", "--pass")]
             for candidate in extra:
                 if candidate.startswith("-"):
                     print(
@@ -615,9 +564,31 @@ def parse_args():
                         flush=True,
                     )
                     sys.exit(2)
-            if extra:
+            if len(extra) > 1:
+                print(
+                    "ERROR: Expected at most 1 positional output_path argument, got %d: %r"
+                    % (len(extra), extra),
+                    file=sys.stderr,
+                    flush=True,
+                )
+                sys.exit(2)
+            if len(extra) == 1:
+                if not extra[0].strip():
+                    print(
+                        "ERROR: Output path argument must not be empty.",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    sys.exit(2)
                 out_path = extra[0]
             break
+    if not out_path or not out_path.strip():
+        print(
+            "ERROR: Output path must not be empty.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(2)
     return out_path
 
 

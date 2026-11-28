@@ -1,28 +1,33 @@
 """
-BT4-V 3D Printed Antenna — Phase Crossover Spacer Generator (v0.3.0)
+BT4-V 3D Printed Antenna — Phase Crossover Spacer Generator (v0.4.0)
 
-Generates the clip-on phase transposition spacer placed between Bay 1–2 and
-Bay 3–4 of the modular vertical spine, exported as 'stl/BT4V_Phase_Crossover.stl'.
+Generates the clip-on phase transposition spacer placed at mid-span on Spine
+Segments 1 and 2 (between Bay 1–2 and Bay 3–4), exported as
+'stl/BT4V_Phase_Crossover.stl'. Quantity required: 2.
 
 Technical Specifications:
 - Requirements Baseline: Requirements.md §8, §16.3
-- Plan Baseline: Plan.md §2.1, §2.2, §3.1 (T1.1, T1.2)
+- Plan Baseline: Plan.md §1.2(4), §2.1, §2.2, §3.1, §4
 - Body Dimensions / Extents: 35.0 mm (X) x 12.0 mm (Y) x 30.0 mm (Z) (tol +/-0.1 mm)
 - Target Volume: 6,100 mm^3 (+/-2% -> acceptable range: 5,978 – 6,222 mm^3)
-- Solid Count: Exactly 1 valid solid (len(shape.Solids) == 1, shape.isValid() == True)
+- Solid & Shell Count: Exactly 1 valid solid and 1 shell
+  (len(shape.Solids) == 1, len(shape.Shells) == 1, shape.isValid() == True)
 
 Mechanical & RF Features:
-- Spine Interface: 20.0 mm wide interface (X: -10.0 to +10.0 mm) clipping securely
-  onto the spine segment strut.
+- Spine Interface: Rear 20.0 mm seating recess (X: -10.0 to +10.0 mm) and snap-fit
+  retention clip mounting securely onto the 20.0 x 30.0 mm mid-span waist
+  (Z = 22.5..52.5 mm) of bt4v_spine_segment.py.
 - Phase Transposition: 180° phase inversion transposition for the two continuous
-  12 AWG vertical phase lines spaced at 25.0 mm center-to-center pitch.
+  3.0 mm OD insulated 12 AWG THHN vertical phase lines spaced at 25.0 mm
+  center-to-center pitch (X = +/-12.5 mm).
 - Diagonal Crossing Channels: Two 3.2 mm wide x 3.0 mm deep wire routing channels
-  crossing diagonally on separate front (Y = +6.0 mm) and rear (Y = -6.0 mm) planes.
-- Dielectric Isolation: Solid 6.0 mm plastic dielectric separator between front
-  and rear channel floors, maintaining >=5.0 mm dielectric/air separation to prevent
-  capacitive coupling, RF degradation, and electrical shorting.
+  (+0.2 mm clearance for 3.0 mm OD insulated 12 AWG THHN wire) crossing diagonally
+  on separate front (Y = +6.0 mm) and rear (Y = -6.0 mm) planes at 25.0 mm pitch.
+- Dielectric Isolation: Solid 6.0 mm nominal (>=5.0 mm minimum) plastic/air
+  dielectric bridge between crossing THHN wire channels to prevent capacitive
+  coupling, RF degradation, and electrical shorting.
 - Snap-Fit Retention Clip: Snap-fit clip featuring a 2.4 mm mouth opening into a
-  3.3 mm round retention cavity to lock securely onto the spine strut.
+  3.3 mm round retention cavity to lock securely onto the spine strut waist.
 - Wire Transition Ports: 3.2 mm through-slots at top-right and bottom-left ends
   routing the rear transposed wire cleanly between front and rear planes.
 
@@ -287,9 +292,9 @@ def build_phase_crossover():
 # STRUCTURAL VERIFICATION CONTRACT (Plan.md §3.1, §4; Requirements.md §16.3)
 # --------------------------------------------------------------------------
 def verify_shape(shape, label, expected_extents, expected_volume, out_path):
-    """Enforce one valid solid, bbox extents within BBOX_TOL, volume within
-    VOL_TOL, and a single non-empty STL export via Mesh.export. Exits non-zero
-    on any check failure; never reports failure as success."""
+    """Enforce one valid solid and single shell, bbox extents within BBOX_TOL,
+    volume within VOL_TOL, and a single non-empty STL export via Mesh.export.
+    Exits non-zero on any check failure; never reports failure as success."""
     failures = []
     shells = len(shape.Shells)
     solids = len(shape.Solids)
@@ -303,6 +308,8 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 
     if solids != 1:
         failures.append("solids == 1 (got %d)" % solids)
+    if shells != 1:
+        failures.append("shells == 1 (got %d)" % shells)
     if not valid:
         failures.append("isValid() == True")
     if not bbox_ok:
@@ -374,6 +381,7 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
         flush=True,
     )
     print("  [%s] solids == 1" % ("PASS" if solids == 1 else "FAIL"), flush=True)
+    print("  [%s] shells == 1" % ("PASS" if shells == 1 else "FAIL"), flush=True)
     print("  [%s] isValid() == True" % ("PASS" if valid else "FAIL"), flush=True)
     print(
         "  [%s] bbox extents within +/-%.2f mm"
@@ -420,12 +428,16 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 def parse_args():
     """Parse command line arguments and environment variables."""
     out_path = os.environ.get("OUT_PATH", DEFAULT_OUT)
-    if any(arg in ("-h", "--help") for arg in sys.argv):
+    norm_argv = [
+        arg[len("--pass=") :] if arg.startswith("--pass=") else arg
+        for arg in sys.argv
+    ]
+    if any(arg in ("-h", "--help") for arg in norm_argv):
         print(__doc__, flush=True)
         sys.exit(0)
-    for i, arg in enumerate(sys.argv):
+    for i, arg in enumerate(norm_argv):
         if arg.endswith("bt4v_phase_crossover.py"):
-            extra = [a for a in sys.argv[i + 1 :] if a not in ("--", "--pass")]
+            extra = [a for a in norm_argv[i + 1 :] if a not in ("--", "--pass")]
             for candidate in extra:
                 if candidate.startswith("-"):
                     print(
@@ -434,9 +446,31 @@ def parse_args():
                         flush=True,
                     )
                     sys.exit(2)
-            if extra:
+            if len(extra) > 1:
+                print(
+                    "ERROR: Expected at most 1 positional output_path argument, got %d: %r"
+                    % (len(extra), extra),
+                    file=sys.stderr,
+                    flush=True,
+                )
+                sys.exit(2)
+            if len(extra) == 1:
+                if not extra[0].strip():
+                    print(
+                        "ERROR: Output path argument must not be empty.",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    sys.exit(2)
                 out_path = extra[0]
             break
+    if not out_path or not out_path.strip():
+        print(
+            "ERROR: Output path must not be empty.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(2)
     return out_path
 
 
