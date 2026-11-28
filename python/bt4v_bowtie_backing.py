@@ -1,37 +1,38 @@
 """
-BT4-V 3D Printed Antenna — Full-Length Bowtie Backing Strut Generator (v0.3.0)
+BT4-V 3D Printed Antenna — Full-Length Bowtie Backing Strut Generator (v0.4.0)
 
 Generates the universal interlocking full-length structural backing strut that snaps
 behind every V-whisker arm from the central bay bracket out to the wire tip,
 exported as 'stl/BT4V_Bowtie_Backing.stl'.
-Quantity required: 24 (1 strut per 200 mm UHF arm across Bays 2 & 3 [8 pcs];
-2 daisy-chained struts per 340 mm VHF arm across Bays 1 & 4 [16 pcs]).
+Quantity required: 24 (1 strut per 175 mm UHF arm across Bays 2 & 3 [8 pcs];
+2 daisy-chained struts per 335 mm VHF arm across Bays 1 & 4 [16 pcs]).
 
 Technical Specifications:
 - Requirements Baseline: Requirements.md §9, §16.3
-- Body Dimensions / Extents: 180.0 mm (X) x 12.0 mm (Y) x 8.0 mm (Z) (tol +/-0.1 mm)
-  * Active body span: 176.0 mm + 4.0 mm root tenon = 180.0 mm total X extent
-    (X: -90.0..-86.0 root tenon + X: -86.0..+90.0 body with 4.2 x 6.2 x 4.2 mm tip mortise).
+- Body Dimensions / Extents: 164.0 mm (X) x 12.0 mm (Y) x 8.0 mm (Z) (tol +/-0.1 mm)
+  * Active body span: 160.0 mm + 4.0 mm root tenon = 164.0 mm total X extent
+    (X: -82.0..-78.0 root tenon + X: -78.0..+82.0 body with 4.2 x 6.2 x 4.2 mm tip mortise).
   * Combined with ~15.0 mm inside the Bay Bracket wing:
-    - 1 strut backs a 200 mm UHF arm (~15 + 176 = ~191 mm root-to-tip support).
-    - 2 daisy-chained struts back a 340 mm VHF arm (interlocking the outer strut's
-      4.0 mm root tenon into the inner strut's 4.2 mm tip mortise).
-- Nominal Volume: 2,200 mm^3 (+/-2% -> acceptable range: 2,156 – 2,244 mm^3)
-- Solid Count: Exactly 1 valid solid (len(shape.Solids) == 1, shape.isValid() == True)
+    - 1 strut backs a 175 mm UHF arm (~15 + 160 = ~175 mm root-to-tip support).
+    - 2 daisy-chained struts back a 335 mm VHF arm (interlocking the outer strut's
+      4.0 mm root tenon into the inner strut's 4.2 mm tip mortise: ~15 + 160 + 160 = ~335 mm).
+- Nominal Volume: 2,000 mm^3 (+/-2% -> acceptable range: 1,960 – 2,040 mm^3)
+- Solid & Shell Count: Exactly 1 valid solid and 1 shell
+  (len(shape.Solids) == 1, len(shape.Shells) == 1, shape.isValid() == True)
 
 Mechanical & RF Features:
 - Purpose: Provides continuous 3D-printed structural backing behind the entire length
   of every V-whisker arm (from bracket root to wire tip), permanently locking exact
   flare angles (32.5° UHF, 25.5° VHF) and completely eliminating gravity droop, sag,
   or vibration.
-- Snap-Fit C-Clip Cradle Channel: Continuous snap-fit wire retention channel (2.4 mm
-  snap throat opening into a 3.2 mm circular wire cavity) gripping the 12 AWG solid
-  copper wire along its entire span.
+- Snap-Fit C-Clip Cradle Channel: Continuous snap-fit wire retention channel (2.45 mm
+  snap throat opening into a Ø3.15 mm circular wire cavity across 156.0 mm channel)
+  gripping the 3.0 mm OD 12 AWG THHN solid copper wire along its span.
 - Interlocking Root Tenon & Tip Mortise: Inner root end (-X) features a 4.0 x 6.0 x 4.0 mm
   male tenon that locks into either the Bay Bracket wing socket or the female mortise
-  socket (+X) of an adjacent backing strut for 340 mm VHF arm extension.
+  socket (+X, 4.2 x 6.2 x 4.2 mm) of an adjacent backing strut for 335 mm VHF arm extension.
 - Strut Profile: Ribbed I-beam / truss cross-section providing maximum rigidity along
-  the full arm length while maintaining minimal mass (~2.7 g each).
+  the full arm length while maintaining minimal mass (~2.5 g each).
 
 Run headless:
     /snap/bin/freecad.cmd python/bt4v_bowtie_backing.py
@@ -51,8 +52,8 @@ import Part
 # --------------------------------------------------------------------------
 # VERIFICATION BASELINES & TOLERANCES (Requirements.md §9.3, §16.3)
 # --------------------------------------------------------------------------
-EXPECT_EXTENTS = (180.0, 12.0, 8.0)  # mm: X, Y, Z extents (176.0 mm active body span + 4.0 mm root tenon = 180.0 mm)
-EXPECT_VOLUME = 2200.0  # mm^3: nominal volume
+EXPECT_EXTENTS = (164.0, 12.0, 8.0)  # mm: X, Y, Z extents (160.0 mm active body span + 4.0 mm root tenon = 164.0 mm)
+EXPECT_VOLUME = 2000.0  # mm^3: nominal volume
 BBOX_TOL = 0.1  # mm: per-axis bounding-box extent tolerance
 VOL_TOL = 0.02  # +/- fraction of expected volume (2%)
 
@@ -64,14 +65,14 @@ DEFAULT_OUT = os.path.join(PROJECT_ROOT, "stl", "BT4V_Bowtie_Backing.stl")
 # PARAMETERS (mm)
 # --------------------------------------------------------------------------
 # Outer body envelope
-BODY_X = 180.0  # Total length (X: -90.0 to +90.0)
+BODY_X = 164.0  # Total length (X: -82.0 to +82.0)
 BODY_Y = 12.0   # Body depth (Y: -6.0 to +6.0)
 BODY_Z = 8.0    # Body height (Z: 0.0 to 8.0)
 
 # Snap-fit C-clip wire cradle channel along top face
-SNAP_MOUTH_W = 2.4  # Snap throat opening width in Y
-WIRE_CAV_D = 3.2    # Circular wire cavity diameter (12 AWG clearance)
-WIRE_CAV_Z = 6.1    # Center Z of circular wire cavity
+SNAP_MOUTH_W = 2.45  # Snap throat opening width in Y (calibrated for 3.0 mm OD THHN)
+WIRE_CAV_D = 3.15    # Circular wire cavity diameter (3.0 mm OD THHN + 0.15 mm clearance)
+WIRE_CAV_Z = 6.1     # Center Z of circular wire cavity
 
 # I-beam profile parameters
 WEB_Y = 1.0       # Central web thickness in Y (-0.5 to +0.5 mm)
@@ -86,8 +87,8 @@ CAL_POCKET_D = 5.5  # Depth of web pockets into front/rear faces
 # MODEL BUILDER
 # --------------------------------------------------------------------------
 def build_bowtie_backing():
-    """Build the Full-Length Bowtie Backing Strut solid model conforming to BT4-V specifications."""
-    # 1. Base body envelope block (180.0 x 12.0 x 8.0 mm, centered on X and Y, Z: 0.0 to 8.0)
+    """Build the Full-Length Bowtie Backing Strut solid model conforming to BT4-V v0.4.0 specifications."""
+    # 1. Base body envelope block (164.0 x 12.0 x 8.0 mm, centered on X and Y, Z: 0.0 to 8.0)
     base = Part.makeBox(
         BODY_X,
         BODY_Y,
@@ -97,9 +98,9 @@ def build_bowtie_backing():
 
     cutters = []
 
-    # 2. Continuous C-clip snap-fit wire channel along top face (X: -86.0 to +86.0 mm)
-    channel_len = 172.0
-    # Narrow 2.4 mm snap throat at top face (Z: 6.1 to 8.1 mm)
+    # 2. Continuous C-clip snap-fit wire channel along top face (156.0 mm: X: -78.0 to +78.0 mm)
+    channel_len = 156.0
+    # Narrow 2.45 mm snap throat at top face (Z: 6.1 to 8.1 mm)
     throat = Part.makeBox(
         channel_len,
         SNAP_MOUTH_W,
@@ -108,7 +109,7 @@ def build_bowtie_backing():
     )
     cutters.append(throat)
 
-    # Circular 3.2 mm wire retention cavity along X
+    # Circular Ø3.15 mm wire retention cavity along X
     cav = Part.makeCylinder(
         WIRE_CAV_D / 2.0,
         channel_len,
@@ -117,13 +118,14 @@ def build_bowtie_backing():
     )
     cutters.append(cav)
 
-    # 3. Root male tenon shoulder cuts at -X end (X: -90.0 to -86.0 mm, forming 4.0 x 6.0 x 4.0 mm tenon)
-    cutters.append(Part.makeBox(4.0, 3.0, BODY_Z + 2.0, App.Vector(-90.0, 3.0, -1.0)))
-    cutters.append(Part.makeBox(4.0, 3.0, BODY_Z + 2.0, App.Vector(-90.0, -6.0, -1.0)))
-    cutters.append(Part.makeBox(4.0, BODY_Y + 2.0, 2.0, App.Vector(-90.0, -BODY_Y / 2.0 - 1.0, 0.0)))
-    cutters.append(Part.makeBox(4.0, BODY_Y + 2.0, 2.0, App.Vector(-90.0, -BODY_Y / 2.0 - 1.0, 6.0)))
+    # 3. Root male tenon shoulder cuts at -X end (X: -82.0 to -78.0 mm, forming 4.0 x 6.0 x 4.0 mm tenon)
+    tenon_x0 = -BODY_X / 2.0
+    cutters.append(Part.makeBox(4.0, 3.0, BODY_Z + 2.0, App.Vector(tenon_x0, 3.0, -1.0)))
+    cutters.append(Part.makeBox(4.0, 3.0, BODY_Z + 2.0, App.Vector(tenon_x0, -6.0, -1.0)))
+    cutters.append(Part.makeBox(4.0, BODY_Y + 2.0, 2.0, App.Vector(tenon_x0, -BODY_Y / 2.0 - 1.0, 0.0)))
+    cutters.append(Part.makeBox(4.0, BODY_Y + 2.0, 2.0, App.Vector(tenon_x0, -BODY_Y / 2.0 - 1.0, 6.0)))
 
-    # 4. Tip female mortise socket at +X end (X: +85.8 to +90.1 mm, 4.2 x 6.2 x 4.2 mm socket)
+    # 4. Tip female mortise socket at +X end (X: +77.8 to +82.1 mm, 4.2 x 6.2 x 4.2 mm socket)
     mortise_tip = Part.makeBox(
         4.3,
         6.2,
@@ -133,7 +135,7 @@ def build_bowtie_backing():
     cutters.append(mortise_tip)
 
     # 5. Top and bottom Z-profile cutouts (leaving end solid blocks for root/tip integrity)
-    span_len = BODY_X - 18.0  # 162.0 mm central span (X: -81.0 to +81.0)
+    span_len = BODY_X - 17.0  # 147.0 mm central span (X: -73.5 to +73.5)
     z_cut_top = Part.makeBox(
         span_len,
         BODY_Y + 4.0,
@@ -165,15 +167,14 @@ def build_bowtie_backing():
     cutters.append(y_cut_front)
     cutters.append(y_cut_rear)
 
-    # 7. Ribbed I-beam side pockets along central web
+    # 7. Ribbed I-beam side pockets along central web (rescaled for 164.0 mm body)
     pocket_spans = [
-        (-78.0, -58.0),
-        (-54.0, -34.0),
-        (-30.0, -10.0),
-        (-6.0, 14.0),
-        (18.0, 38.0),
-        (42.0, 62.0),
-        (66.0, 78.0),
+        (-70.5, -50.5),
+        (-46.5, -26.5),
+        (-22.5, -2.5),
+        (2.5, 22.5),
+        (26.5, 46.5),
+        (50.5, 70.5),
     ]
     pocket_z0 = STRUT_Z_MIN + 0.2
     pocket_zh = (STRUT_Z_MAX - STRUT_Z_MIN) - 0.4
@@ -195,9 +196,9 @@ def build_bowtie_backing():
         cutters.append(p_front)
         cutters.append(p_rear)
 
-    # 8. Vertical lightening windows through the central web
-    win_centers = [-68.0, -44.0, -20.0, 4.0, 28.0, 52.0, 72.0]
-    win_x_w = 10.0
+    # 8. Vertical lightening windows through the central web (rescaled for 6 symmetric bays)
+    win_centers = [-60.5, -36.5, -12.5, 12.5, 36.5, 60.5]
+    win_x_w = 11.0
     win_y_w = 3.2
     for cx in win_centers:
         win = Part.makeBox(
@@ -220,9 +221,9 @@ def build_bowtie_backing():
 # STRUCTURAL VERIFICATION CONTRACT (Requirements.md §16.3)
 # --------------------------------------------------------------------------
 def verify_shape(shape, label, expected_extents, expected_volume, out_path):
-    """Enforce one valid solid, bbox extents within BBOX_TOL, volume within
-    VOL_TOL, and a single non-empty STL export via Mesh.export. Exits non-zero
-    on any check failure; never reports failure as success."""
+    """Enforce one valid solid and single shell, bbox extents within BBOX_TOL,
+    volume within VOL_TOL, and a single non-empty STL export via Mesh.export.
+    Exits non-zero on any check failure; never reports failure as success."""
     failures = []
     shells = len(shape.Shells)
     solids = len(shape.Solids)
@@ -236,6 +237,8 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 
     if solids != 1:
         failures.append("solids == 1 (got %d)" % solids)
+    if shells != 1:
+        failures.append("shells == 1 (got %d)" % shells)
     if not valid:
         failures.append("isValid() == True")
     if not bbox_ok:
@@ -307,6 +310,7 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
         flush=True,
     )
     print("  [%s] solids == 1" % ("PASS" if solids == 1 else "FAIL"), flush=True)
+    print("  [%s] shells == 1" % ("PASS" if shells == 1 else "FAIL"), flush=True)
     print("  [%s] isValid() == True" % ("PASS" if valid else "FAIL"), flush=True)
     print(
         "  [%s] bbox extents within +/-%.2f mm"
@@ -353,12 +357,16 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 def parse_args():
     """Parse command line arguments and environment variables."""
     out_path = os.environ.get("OUT_PATH", DEFAULT_OUT)
-    if any(arg in ("-h", "--help") for arg in sys.argv):
+    norm_argv = [
+        arg[len("--pass=") :] if arg.startswith("--pass=") else arg
+        for arg in sys.argv
+    ]
+    if any(arg in ("-h", "--help") for arg in norm_argv):
         print(__doc__, flush=True)
         sys.exit(0)
-    for i, arg in enumerate(sys.argv):
+    for i, arg in enumerate(norm_argv):
         if arg.endswith("bt4v_bowtie_backing.py"):
-            extra = [a for a in sys.argv[i + 1 :] if a not in ("--", "--pass")]
+            extra = [a for a in norm_argv[i + 1 :] if a not in ("--", "--pass")]
             for candidate in extra:
                 if candidate.startswith("-"):
                     print(
@@ -367,9 +375,31 @@ def parse_args():
                         flush=True,
                     )
                     sys.exit(2)
-            if extra:
+            if len(extra) > 1:
+                print(
+                    "ERROR: Expected at most 1 positional output_path argument, got %d: %r"
+                    % (len(extra), extra),
+                    file=sys.stderr,
+                    flush=True,
+                )
+                sys.exit(2)
+            if len(extra) == 1:
+                if not extra[0].strip():
+                    print(
+                        "ERROR: Output path argument must not be empty.",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    sys.exit(2)
                 out_path = extra[0]
             break
+    if not out_path or not out_path.strip():
+        print(
+            "ERROR: Output path must not be empty.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(2)
     return out_path
 
 

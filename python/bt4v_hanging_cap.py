@@ -1,15 +1,16 @@
 """
-BT4-V 3D Printed Antenna — Top Hanging Cap Generator (v0.3.0)
+BT4-V 3D Printed Antenna — Top Hanging Cap Generator (v0.4.0)
 
 Generates the top termination cap locking onto the top tenon of Whisker Bay 1,
 exported as 'stl/BT4V_Hanging_Cap.stl'. Quantity required: 1.
 
 Technical Specifications:
 - Requirements Baseline: Requirements.md §10, §16.3
-- Plan Baseline: Plan.md §2.1, §2.2, §3.1 (T1.1, T1.2)
+- Plan Baseline: Plan.md §1.2, §2.2, §3.1, §4
 - Body Dimensions / Extents: 44.0 mm (X) x 18.0 mm (Y) x 30.0 mm (Z) (tol +/-0.1 mm)
 - Nominal Volume: 7,400 mm^3 (+/-2% -> acceptable range: 7,252 – 7,548 mm^3)
-- Solid Count: Exactly 1 valid solid (len(shape.Solids) == 1, shape.isValid() == True)
+- Solid & Shell Count: Exactly 1 valid solid and 1 shell
+  (len(shape.Solids) == 1, len(shape.Shells) == 1, shape.isValid() == True)
 
 Mechanical & RF Features:
 - Anti-Rotation Dual Suspension: 2 x Ø5.0 mm eyelets spaced 30.0 mm apart along
@@ -19,8 +20,9 @@ Mechanical & RF Features:
 - Spine Interlock Female Mortise: 12.0 mm wide x 8.0 mm deep x 10.0 mm high mortise
   socket at bottom (-Z end, Z: 0.0 to 10.0 mm) mating securely with the top tenon of
   Whisker Bay 1 bracket.
-- Cross-Pin Locking Port: Transverse 2.6 mm through-hole along Y at Z = 5.0 mm
-  aligning with the Bay 1 tenon cross-pin hole for a 2.5 mm locking pin or M2.5 screw.
+- M3 Cross-Bolt Locking Port: Transverse Ø3.3 mm M3 through-hole along Y at Z = 5.0 mm
+  with a rear -Y captured M3 hex nut pocket (5.7 mm AF x 2.8 mm deep, flat horizontal
+  top/bottom hex edges at Z = 2.15..7.85 mm below the Z = 8.0 mm Y-chamfer).
 - Structural Transition: Smooth 45° chamfers flaring from the 20.0 mm base shoulder
   out to the 44.0 mm eyelet span in X, and tapering from 18.0 mm spine depth at the
   base to the calibrated upper yoke thickness in Y.
@@ -67,8 +69,10 @@ MORTISE_W = 12.0  # Mortise socket width in X (X: -6.0 to +6.0)
 MORTISE_D = 8.0  # Mortise socket depth in Y (Y: -4.0 to +4.0)
 MORTISE_H = 10.0  # Mortise socket depth in Z (Z: 0.0 to 10.0)
 
-PIN_D = 2.6  # Cross-pin hole diameter (2.5 mm pin / M2.5 screw clearance)
-PIN_Z = 5.0  # Cross-pin center Z (5.0 mm above base Z = 0.0)
+M3_HOLE_D = 3.3  # M3 cross-bolt clearance hole diameter
+M3_Z = 5.0  # M3 cross-bolt center Z (5.0 mm above base Z = 0.0)
+M3_HEX_AF = 5.7  # M3 captured hex nut pocket across flats (Z: 2.15..7.85 mm)
+M3_HEX_DEPTH = 2.8  # M3 captured hex nut pocket depth on rear -Y face (Y: -9.0 to -6.2)
 
 # Dual suspension eyelets (30.0 mm pitch along X)
 EYE_PITCH = 30.0  # Center-to-center eyelet spacing along X
@@ -91,14 +95,32 @@ Y_CHAMFER_Z0 = 8.0  # Lower Z boundary of Y-chamfer
 Y_CHAMFER_H = 4.0  # Height of 45° Y-chamfer (reaches upper yoke at Z = 12.0 mm)
 
 # Calibrated upper yoke / eyelet arm depth in Y to meet exact 7,400.0 mm^3 volume target
-ARM_Y = 7.241315  # Yoke thickness in Y (calibrated for 7,400.0 mm^3 solid volume)
+ARM_Y = 7.39  # Yoke thickness in Y (calibrated for 7,400.0 mm^3 solid volume)
+
+
+# --------------------------------------------------------------------------
+# GEOMETRY HELPERS
+# --------------------------------------------------------------------------
+def hex_prism(across_flats, height, flat_z=False):
+    """Generate a regular hexagonal prism aligned along Z.
+    When rotated +90 deg around X, flat_z=True orients flat horizontal top and
+    bottom hex edges perpendicular to Z (spanning +/- across_flats / 2 in Z)."""
+    r = across_flats / math.sqrt(3.0)
+    offset_deg = 0.0 if flat_z else 30.0
+    pts = []
+    for i in range(6):
+        angle = math.radians(60.0 * i + offset_deg)
+        pts.append(App.Vector(r * math.cos(angle), r * math.sin(angle), 0.0))
+    pts.append(pts[0])
+    face = Part.Face(Part.makePolygon(pts))
+    return face.extrude(App.Vector(0.0, 0.0, height))
 
 
 # --------------------------------------------------------------------------
 # MODEL BUILDER
 # --------------------------------------------------------------------------
 def build_hanging_cap():
-    """Build the Top Hanging Cap solid model conforming to BT4-V specifications."""
+    """Build the Top Hanging Cap solid model conforming to BT4-V v0.4.0 specifications."""
     # 1. Base bounding box block (44.0 x 18.0 x 30.0 mm)
     base = Part.makeBox(BODY_X, BODY_Y, BODY_Z)
     base.translate(App.Vector(-BODY_X / 2.0, -BODY_Y / 2.0, 0.0))
@@ -107,18 +129,23 @@ def build_hanging_cap():
     cutters = []
 
     # 2. Female mortise socket at bottom (-Z end, Z: 0.0 to 10.0 mm)
-    mortise = Part.makeBox(MORTISE_W, MORTISE_D, MORTISE_H)
-    mortise.translate(App.Vector(-MORTISE_W / 2.0, -MORTISE_D / 2.0, 0.0))
+    mortise = Part.makeBox(MORTISE_W, MORTISE_D, MORTISE_H + 0.5)
+    mortise.translate(App.Vector(-MORTISE_W / 2.0, -MORTISE_D / 2.0, -0.5))
     cutters.append(mortise)
 
-    # 3. Standard 2.6 mm cross-pin locking hole through Y at Z = 5.0 mm
-    pin = Part.makeCylinder(
-        PIN_D / 2.0,
+    # 3. Standard Ø3.3 mm M3 cross-bolt hole through Y at Z = 5.0 mm + rear -Y M3 hex nut pocket
+    m3_hole = Part.makeCylinder(
+        M3_HOLE_D / 2.0,
         BODY_Y + 4.0,
-        App.Vector(0.0, -BODY_Y / 2.0 - 2.0, PIN_Z),
+        App.Vector(0.0, -BODY_Y / 2.0 - 2.0, M3_Z),
         App.Vector(0.0, 1.0, 0.0),
     )
-    cutters.append(pin)
+    cutters.append(m3_hole)
+
+    m3_nut = hex_prism(M3_HEX_AF, M3_HEX_DEPTH + 0.5, flat_z=True)
+    m3_nut.rotate(App.Vector(0.0, 0.0, 0.0), App.Vector(1.0, 0.0, 0.0), 90.0)
+    m3_nut.translate(App.Vector(0.0, -BODY_Y / 2.0 + M3_HEX_DEPTH, M3_Z))
+    cutters.append(m3_nut)
 
     # 4. Dual suspension eyelet through-holes (Ø5.0 mm along Y at X = +/-15.0 mm, Z = 23.0 mm)
     eye_l = Part.makeCylinder(
@@ -213,9 +240,9 @@ def build_hanging_cap():
 # STRUCTURAL VERIFICATION CONTRACT (Plan.md §3.1, §4; Requirements.md §16.3)
 # --------------------------------------------------------------------------
 def verify_shape(shape, label, expected_extents, expected_volume, out_path):
-    """Enforce one valid solid, bbox extents within BBOX_TOL, volume within
-    VOL_TOL, and a single non-empty STL export via Mesh.export. Exits non-zero
-    on any check failure; never reports failure as success."""
+    """Enforce one valid solid and single shell, bbox extents within BBOX_TOL,
+    volume within VOL_TOL, and a single non-empty STL export via Mesh.export.
+    Exits non-zero on any check failure; never reports failure as success."""
     failures = []
     shells = len(shape.Shells)
     solids = len(shape.Solids)
@@ -229,6 +256,8 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 
     if solids != 1:
         failures.append("solids == 1 (got %d)" % solids)
+    if shells != 1:
+        failures.append("shells == 1 (got %d)" % shells)
     if not valid:
         failures.append("isValid() == True")
     if not bbox_ok:
@@ -300,6 +329,7 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
         flush=True,
     )
     print("  [%s] solids == 1" % ("PASS" if solids == 1 else "FAIL"), flush=True)
+    print("  [%s] shells == 1" % ("PASS" if shells == 1 else "FAIL"), flush=True)
     print("  [%s] isValid() == True" % ("PASS" if valid else "FAIL"), flush=True)
     print(
         "  [%s] bbox extents within +/-%.2f mm"
@@ -346,12 +376,16 @@ def verify_shape(shape, label, expected_extents, expected_volume, out_path):
 def parse_args():
     """Parse command line arguments and environment variables."""
     out_path = os.environ.get("OUT_PATH", DEFAULT_OUT)
-    if any(arg in ("-h", "--help") for arg in sys.argv):
+    norm_argv = [
+        arg[len("--pass=") :] if arg.startswith("--pass=") else arg
+        for arg in sys.argv
+    ]
+    if any(arg in ("-h", "--help") for arg in norm_argv):
         print(__doc__, flush=True)
         sys.exit(0)
-    for i, arg in enumerate(sys.argv):
+    for i, arg in enumerate(norm_argv):
         if arg.endswith("bt4v_hanging_cap.py"):
-            extra = [a for a in sys.argv[i + 1 :] if a not in ("--", "--pass")]
+            extra = [a for a in norm_argv[i + 1 :] if a not in ("--", "--pass")]
             for candidate in extra:
                 if candidate.startswith("-"):
                     print(
@@ -360,9 +394,31 @@ def parse_args():
                         flush=True,
                     )
                     sys.exit(2)
-            if extra:
+            if len(extra) > 1:
+                print(
+                    "ERROR: Expected at most 1 positional output_path argument, got %d: %r"
+                    % (len(extra), extra),
+                    file=sys.stderr,
+                    flush=True,
+                )
+                sys.exit(2)
+            if len(extra) == 1:
+                if not extra[0].strip():
+                    print(
+                        "ERROR: Output path argument must not be empty.",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+                    sys.exit(2)
                 out_path = extra[0]
             break
+    if not out_path or not out_path.strip():
+        print(
+            "ERROR: Output path must not be empty.",
+            file=sys.stderr,
+            flush=True,
+        )
+        sys.exit(2)
     return out_path
 
 
